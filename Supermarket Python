@@ -1,0 +1,131 @@
+import pandas as pd
+import os
+from datetime import datetime
+
+def signup(users):
+    print("-----SIGN UP-----")
+    username = input("Create username: ")
+
+    while True:
+        password = input("Create password (MIN 8 chars,1 num & 1 Sp.char): ")
+        if len(password) < 8:
+            print("Password too short!")
+            continue
+
+        has_num = any(ch.isdigit() for ch in password)
+        has_sp = any(not ch.isalnum() for ch in password)
+
+        if has_num and has_sp:
+            users[username] = password
+            print("Signup successful!\n")
+            return username
+        else:
+            print("Password must contain number & special char")
+
+def login(users):
+    print("-----LOGIN-----")
+    u = input("Username: ")
+    p = input("Password: ")
+    return u if u in users and users[u] == p else None
+
+def load_products(path):
+    if not os.path.exists(path):
+        print("Product file not found!")
+        exit()
+
+    df = pd.read_csv(path)
+
+    cat_col = [c for c in df.columns if "cat" in c.lower()][0]
+    name_col = [c for c in df.columns if "name" in c.lower()][0]
+    price_col = [c for c in df.columns if "price" in c.lower()][0]
+
+    products = {}
+    for _, row in df.iterrows():
+        products.setdefault(row[cat_col], []).append(
+            (row[name_col], row[price_col])
+        )
+    return products
+
+
+def shopping(products):
+    cart = []
+
+    while True:
+        print("\nCategories:")
+        cats = list(products.keys())
+        for i, c in enumerate(cats, 1):
+            print(i, ".", c)
+
+        try:
+            ch = int(input("Select category: "))
+            if ch < 1 or ch > len(cats):
+                raise ValueError
+        except ValueError:
+            print("Invalid choice!")
+            continue
+
+        items = products[cats[ch - 1]]
+        for i, (n, p) in enumerate(items, 1):
+            print(i, ".", n, "Rs.", p)
+
+        try:
+            prod = int(input("Select product: "))
+            qty = int(input("Quantity: "))
+            name, price = items[prod - 1]
+        except:
+            print("Invalid input!")
+            continue
+
+        total = price * qty
+        cart.append((cats[ch - 1], name, price, qty, total))
+        print("Added to cart!")
+
+        if input("Add more? (yes/no): ").lower() != "yes":
+            return cart
+
+
+def generate_bill(cart, user):
+    gst_rate = 0.05
+    subtotal = sum(i[4] for i in cart)
+    gst = subtotal * gst_rate
+    grand = subtotal + gst
+
+    print("\n" + "=" * 45)
+    print("SUPERMARKET BILL")
+    print("=" * 45)
+    print("Customer:", user)
+    print("Date:", datetime.now())
+    print("-" * 45)
+
+    bill_text = ""
+    for c, n, p, q, t in cart:
+        line = f"{n} | {p} x {q} = {t}"
+        print(line)
+        bill_text += line + "\n"
+
+    print("-" * 45)
+    print("Subtotal:", subtotal)
+    print("GST (5%):", gst)
+    print("Grand Total:", grand)
+
+    with open("Excel_Bill.txt", "a") as f:
+        f.write("\n--- NEW BILL ---\n")
+        f.write("Customer: " + user + "\n")
+        f.write(bill_text)
+        f.write(f"Subtotal: {subtotal}\nGST: {gst}\nGrand Total: {grand}\n")
+
+    print("\n Bill saved successfully!")
+    print("\n---Thank You! Visit Again---")
+
+users = {}
+print("=====WELCOME TO SUPER MARKET=====")
+
+user = signup(users)
+logged_user = login(users)
+
+if logged_user:
+    products = load_products("C:\\Users\\HP\\Desktop\\kani\\products.csv")
+    cart = shopping(products)
+    generate_bill(cart, logged_user)
+else:
+    print("Invalid login!")
